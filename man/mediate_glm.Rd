@@ -19,11 +19,10 @@ mediate_glm(
 \arguments{
 \item{E}{A numeric vector of exposures.}
 
-\item{M}{A numeric matrix-like data object with one row per feature and one column per sample of mediators.
+\item{M}{A numeric matrix with one row per feature and one column per sample of mediators.
 Must have more than one feature and have row names and column names.}
 
-\item{Y}{A numeric vector of \code{length(E)} of outcomes. Only continuous, normally distributed outcomes
-currently supported.}
+\item{Y}{A numeric vector of \code{length(E)} of outcomes.}
 
 \item{covariates}{Numeric vector with one element per sample or matrix-like object with rows corresponding
 to samples and columns to covariates to be adjusted for.}
@@ -58,7 +57,7 @@ Before applying, you should know a priori the direction that \code{E} changes \c
 that \code{E} changes \code{Y} significantly and in the same direction here.
 }
 \details{
-\code{E} and \code{Y} cannot have \code{NA}s. \code{M} may have some \code{NA}s.
+\code{E}\ cannot have \code{NA}s, but \code{M} and \code{Y} may have some \code{NA}s.
 
 Larger chi-square values are more significant.
 }
