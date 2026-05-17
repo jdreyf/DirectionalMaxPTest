@@ -3,3 +3,5 @@
 ^codecov\.yml$
 ^\.github$
 ^Thumbs.db$
+^\.positai$
+^\.claude$
