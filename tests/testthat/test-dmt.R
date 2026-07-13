@@ -14,7 +14,7 @@ test_that("correct significances", {
   hmby <- dmt(tab=tab.tmp, fdr.method = "BY")
   expect_true(all(hmby$FDR >= hmr$FDR))
   
-  hmr2 <- dmt(tab=tab.tmp, prod.sgn = -1)
+  expect_warning(hmr2 <- dmt(tab=tab.tmp, prod.sgn = -1))
   expect_true(all(hmr2[hmr$p == 1, "p"] < 1))
   
   # one row only
@@ -43,4 +43,15 @@ test_that("correct significances", {
   tab2 <- tab.tmp |> as.matrix()
   rownames(tab2) <- NULL
   expect_error(tab2 |> dmt(reorder.rows = TRUE))
+})
+
+test_that("correct significances with > two statistics", {
+  columns <- c("stat1", "p1", "stat2", "p2", "stat3", "p3", "stat4", "p4")
+  # test input
+  expect_lte(mean(mock_data[, 2] < 0.05), 0.1)
+  
+  mock.res <- dmt(tab=mock_data, cols = columns, prefix = "test", keep.input = TRUE)
+  expect_equal(colnames(mock.res)[4], "stat1")
+  expect_gte(mean(mock.res$test.p == 1), 0.4)
+  expect_lte(mean(mock.res$test.p < 0.05), 0.1)
 })

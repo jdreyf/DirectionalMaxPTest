@@ -16,10 +16,11 @@ test_that("correct significances", {
   expect_error(screendmt(tab2.tmp, fdr.method = "BY", keep.input=TRUE))
 })
 
-# test_that("matches hitman2_replication", {
-#   sdmtr <- screendmt(tab=tab.tmp)
-#   hm2r <- Hitman:::hitman2_replication(tab=tab.tmp)
-#   expect_true(all(sdmtr == hm2r))
-# })
-
+test_that("correct significances with > two statistics", {
+  # significances
+  columns <- c("stat1", "p1", "stat2", "p2", "stat3", "p3", "stat4", "p4")
+  mock.res <- screendmt(tab=mock_data, cols = columns, prefix = "test", keep.input = TRUE)
+  expect_lte(mean(mock.res$test.FDR < 0.1), 0.2)
+  expect_equal(ncol(mock.res), 11)
+})
 

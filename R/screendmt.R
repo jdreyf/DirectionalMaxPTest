@@ -1,7 +1,7 @@
 #' Directional MaxP Test that uses screening to improve adjusted p-values
 #'
-#' Directional MaxP Test that uses screening to improve adjusted p-values for two studies with signed statistics and p-values supplied via `tab`. 
-#' This can be used to find rows where there is replication in a common direction or where there is mediation.
+#' Directional MaxP Test that uses screening to improve adjusted p-values with signed statistics and p-values supplied via `tab`. 
+#' This can be used to find rows where there is replication in a common direction across two or more studies or where there is mediation.
 #' 
 #' @param p.adj.rate Either "FDR" for false discovery rate or "FWER" for family-wise error rate, the rate controlled by the Bonferroni procedure.
 #' @param keep.input Logical, should returned data frame include `tab[, cols]`? If so, `tab` must have column names and these
@@ -17,12 +17,25 @@
 #' @md
 #' @export
 
-screendmt <- function(tab, cols=1:4, prod.sgn=1, reorder.rows=FALSE, p.adj.rate=c("FDR", "FWER"), prefix=NULL, keep.input=FALSE){
+screendmt <- function(tab, cols=1:ncol(tab), sgn.equal=TRUE, prod.sgn=NULL, reorder.rows=FALSE, p.adj.rate=c("FDR", "FWER"), prefix=NULL, keep.input=FALSE){
   p.adj.rate <- match.arg(p.adj.rate, c("FDR", "FWER"))
-  stopifnot(length(cols)==4, prod.sgn %in% c(-1, 1))
+  stopifnot(length(cols) %% 2 == 0, length(cols) >= 4)
   check_tab(tab, num.cols = cols)
-  stat.cols <- cols[c(1, 3)]
-  p.cols <- cols[c(2, 4)]
+  
+  # Backward compatibility layer for prod.sgn
+  if (!is.null(prod.sgn)) {
+    warning("Argument 'prod.sgn' is deprecated; please use 'sgn.equal' instead.", call. = FALSE)
+    if (length(cols) > 4) {
+      warning("'prod.sgn' is ignored when testing more than 2 studies. Using 'sgn.equal'.", call. = FALSE)
+    } else {
+      stopifnot(prod.sgn %in% c(1, -1))
+      sgn.equal <- (prod.sgn == 1)
+    }
+  }
+  stopifnot(is.logical(sgn.equal))
+  
+  stat.cols <- cols[seq(1, length(cols), by = 2)]
+  p.cols <- cols[seq(2, length(cols), by = 2)]
   # don't reorder rows if don't have row names to identify the rows
   stopifnot(0 <= tab[, p.cols], tab[, p.cols] <= 1, !is.na(tab[, cols]), is.logical(reorder.rows), is.logical(keep.input), !is.na(prefix), 
             !is.null(rownames(tab)), nrow(tab) > 1)
@@ -31,31 +44,28 @@ screendmt <- function(tab, cols=1:4, prod.sgn=1, reorder.rows=FALSE, p.adj.rate=
   if (keep.input & p.adj.rate=="FWER") stopifnot(!colnames(tab)[cols] %in% "FWER")
   
   # don't keep input here, since input could contain column names that clash with temporary columns
-  hm <- dmt(tab=tab, cols=cols, prod.sgn = prod.sgn, reorder.rows=FALSE, fdr.method="BH", prefix=NULL) |>
+  hm <- dmt(tab=tab, cols=cols, sgn.equal = sgn.equal, reorder.rows=FALSE, fdr.method="BH", prefix=NULL) |>
     dplyr::select(!FDR)
   M <- nrow(tab)
   
   tab2 <- data.frame(tab[, p.cols, drop=FALSE], hm) |>
-    dplyr::mutate(minp = apply(as.matrix(tab[, p.cols, drop=FALSE]), MARGIN=1, FUN=min), 
-                  max2 = pmax(p, minp)) |>
-    dplyr::arrange(max2) |>
-    dplyr::mutate(rnk = 1:M,
-                  adj.num = findInterval(max2, sort(minp, na.last = TRUE), rightmost.closed = FALSE))
-  # I tested that rightmost.closed=FALSE is consistent with previous implementation but rightmost.closed=TRUE is NOT
-  # tab2$adj.num2 <- apply(as.matrix(tab2$max2), 1, FUN=function(xx) sum(tab2$minp <= xx))
+    dplyr::mutate(filt.p = apply(as.matrix(tab[, p.cols, drop=FALSE]), MARGIN=1, FUN=function(pv) sort(pv)[2]),
+                  sel.p = pmax(p, filt.p)) |>
+    dplyr::arrange(sel.p) |>
+    dplyr::mutate(rnk = 1:M)
+  tab2$adj.num <- apply(as.matrix(tab2$sel.p), 1, FUN=function(xx) sum(tab2$filt.p <= xx))
   
   if (p.adj.rate == "FDR"){
-    tab2 <- tab2 |> dplyr::mutate(bh.point = adj.num*max2/rnk, FDR = cummin(bh.point[M:1])[M:1]) |>
-      dplyr::select(!(minp:bh.point))
+    tab2 <- tab2 |> dplyr::mutate(bh.point = adj.num*sel.p/rnk, FDR = cummin(bh.point[M:1])[M:1]) |>
+      dplyr::select(!(filt.p:bh.point))
   } else {
-    tab2 <- tab2 |> dplyr::mutate(holm.point = adj.num*max2, FWER = pmin(cummin(holm.point[M:1])[M:1], 1)) |>
-      dplyr::select(!(minp:holm.point))
+    tab2 <- tab2 |> dplyr::mutate(holm.point = adj.num*sel.p, FWER = pmin(cummin(holm.point[M:1])[M:1], 1)) |>
+      dplyr::select(!(filt.p:holm.point))
   }
   
-  # first two columns are tab[, p.cols]
-  tab2 <- tab2[rownames(tab),, drop=FALSE] |> dplyr::select(-(1:2))
+  tab2 <- tab2[rownames(tab),, drop=FALSE] |> dplyr::select(-(1:length(p.cols)))
+  if (!is.null(prefix)) colnames(tab2) <- paste(prefix, colnames(tab2), sep=".")
   if (keep.input) tab2 <- data.frame(tab2, tab[, cols, drop=FALSE])
   if (reorder.rows) tab2 <- tab2 |> dplyr::arrange(dplyr::across(dplyr::matches("F(D|WE)R")), p)
-  if (!is.null(prefix)) colnames(tab2)[1:3] <- paste(prefix, colnames(tab2)[1:3], sep=".")
   tab2
 }

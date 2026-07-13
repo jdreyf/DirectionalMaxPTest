@@ -1,11 +1,15 @@
 #' Directional MaxP Test
 #'
-#' Directional MaxP Test for two studies with signed statistics and p-values supplied via `tab`. This can be used to find rows where 
-#' there is replication in a common direction or where there is mediation.
+#' Directional MaxP Test with signed statistics and p-values supplied via `tab`. This can be used to find rows where
+#' there is replication in a common direction across two or more studies or where there is mediation.
 #'
 #' @param tab Matrix-like object with statistical and p-value columns. Only the signs of the statistics columns are used.
 #' `tab` should have non-duplicated row names and should not have missing values.
-#' @param cols Vector of column indices or names in the order of `c(stat1, p1, stat2, p2)`.
+#' @param cols Vector of column indices or names for statistics and p-values in pairs. For example, for replication across three studies:
+#' `c(stat1, p1, stat2, p2, stat3, p3)`. 
+#' @param sgn.equal Boolean; should the signs for the different statistics per analyte agree? For replication, this should be `TRUE`,
+#' whereas for directional mediation when the exposure decreases the outcome, this should be `FALSE`. (This property was previously
+#' encoded by the argument `prod.sgn` for mediation or replication with two studies, where `prod.sgn = 1` if and only if `sgn.equal = TRUE`.)
 #' @param prod.sgn Either `1` or `-1`. The sign of the product of the statistics under the alternative hypothesis. For replication, this should be `1`.
 #' @param prefix Character string to add to beginning of column names. \code{NULL} does not add a prefix.
 #' @param fdr.method Character string; either "BH" for Benjamini-Hochberg or "BY" for Benjamini-Yekutieli.
@@ -22,37 +26,58 @@
 #' @details Larger chi-square values are more significant.
 #' @export
 
-dmt <- function(tab, cols=1:4, prod.sgn=1, reorder.rows=FALSE, fdr.method=c("BH", "BY"), prefix=NULL, keep.input=FALSE){
+dmt <- function(tab, cols=1:4, sgn.equal=TRUE, prod.sgn=NULL, reorder.rows=FALSE, fdr.method=c("BH", "BY"), prefix=NULL, keep.input=FALSE){
   fdr.method <- match.arg(fdr.method, c("BH", "BY"))
-  # is.data.frame(tibble) is TRUE; copy limma::isNumeric to avoid dependency
-  stopifnot(length(cols)==4, prod.sgn %in% c(-1, 1))
+  
+  # Ensure the columns are in pairs and there are at least two studies
+  stopifnot(length(cols) %% 2 == 0, length(cols) >= 4, is.logical(sgn.equal))
   check_tab(tab, num.cols = cols)
-  stat.cols <- cols[c(1, 3)]
-  p.cols <- cols[c(2, 4)]
-  # require rownames for consistency with hitman2_replication, which needs them st can reorder
-  stopifnot(0 <= tab[, p.cols], tab[, p.cols] <= 1, !is.na(tab[, cols]), is.logical(reorder.rows), is.logical(keep.input), !is.null(rownames(tab)))
+  
+  # Backward compatibility layer for prod.sgn
+  if (!is.null(prod.sgn)) {
+    warning("Argument 'prod.sgn' is deprecated; please use 'sgn.equal' instead.", call. = FALSE)
+    
+    if (length(cols) > 4) {
+      warning("'prod.sgn' is ignored when testing more than 2 studies. Using 'sgn.equal'.", call. = FALSE)
+    } else {
+      stopifnot(prod.sgn %in% c(1, -1))
+      sgn.equal <- (prod.sgn == 1)
+    }
+  }
+  stopifnot(is.logical(sgn.equal))
+  
+  # Split columns into stats and p-values
+  stat.cols <- cols[seq(1, length(cols), by = 2)]
+  p.cols <- cols[seq(2, length(cols), by = 2)]
+  
+  # Ensure proper format and no missing values
+  stopifnot(0 <= tab[, p.cols], tab[, p.cols] <= 1, !is.na(tab), is.logical(reorder.rows), is.logical(keep.input), !is.null(rownames(tab)))
   if (keep.input) stopifnot(!is.null(colnames(tab)), !(colnames(tab)[cols] %in% c("chisq", "p", "FDR")))
   
-  if (nrow(tab) > 10 & (all(tab[, stat.cols] >= 0) | all(tab[, stat.cols] <= 0))){
+  # Warning if all stats have the same sign
+  if (nrow(tab) > 10 && (all(tab[, stat.cols] >= 0) || all(tab[, stat.cols] <= 0))) {
     warning("All stats are the same sign, which is possible but unlikely for more than ten two-sided stats.")
   }
   
+  # Prepare results matrix
   res <- matrix(NA, nrow=nrow(tab), ncol=3, dimnames=list(rownames(tab), c("chisq", "p", "FDR")))
-  # if tab has one row, then dim(tab[, 1:ncol(tab)])=dim(tab[1, 1:ncol(tab)])=NULL, so need drop=FALSE
-  sgn <- apply(tab[, stat.cols, drop=FALSE], MARGIN=1, FUN=function(vv) sign(prod(vv)))
+  
   # order columns per row
   p.tab.o <- t(apply(data.matrix(tab[, p.cols, drop=FALSE]), MARGIN = 1, FUN=sort, na.last=TRUE))
-  colnames(p.tab.o) <- c("minp", "maxp")
+  colnames(p.tab.o)[ncol(p.tab.o)] <- "maxp"
   
-  sgn.bool <- sgn == prod.sgn
+  # Compute the sign consistency across statistics
+  sgn.eq.v <- apply(tab[, stat.cols, drop=FALSE], MARGIN=1, FUN=function(vv) all(sign(vv) == sign(vv[1])))
+  # Assign p=1 to analytes with non-matching signs
+  sgn.bool <- sgn.eq.v == sgn.equal
   if (any(!sgn.bool)) res[which(!sgn.bool), "p"] <- 1
-  if (any(sgn.bool)) res[which(sgn.bool), "p"] <- 0.5*p.tab.o[which(sgn.bool), "maxp"]
+  if (any(sgn.bool)) res[which(sgn.bool), "p"] <- p.tab.o[which(sgn.bool), "maxp"] / 2
   
   res[, "chisq"] <- stats::qchisq(p=res[, "p"], df=1, lower.tail = FALSE)
   res[, "FDR"] <- stats::p.adjust(res[, "p"], method = fdr.method)
   
+  if (!is.null(prefix)) colnames(res) <- paste(prefix, colnames(res), sep=".") # don't want prefix added to keep.input columns
   if (keep.input) res <- data.frame(res, tab[, cols, drop=FALSE])
-  if (reorder.rows) res <- res[order(res[, "p"]),]
-  if (!is.null(prefix)) colnames(res)[1:3] <- paste(prefix, colnames(res)[1:3], sep=".")
+  if (reorder.rows) res <- res[order(res[, "p", drop=FALSE]),]
   data.frame(res)
 }

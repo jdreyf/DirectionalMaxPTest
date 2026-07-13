@@ -6,8 +6,9 @@
 \usage{
 screendmt(
   tab,
-  cols = 1:4,
-  prod.sgn = 1,
+  cols = 1:ncol(tab),
+  sgn.equal = TRUE,
+  prod.sgn = NULL,
   reorder.rows = FALSE,
   p.adj.rate = c("FDR", "FWER"),
   prefix = NULL,
@@ -18,7 +19,12 @@ screendmt(
 \item{tab}{Matrix-like object with statistical and p-value columns. Only the signs of the statistics columns are used.
 \code{tab} should have non-duplicated row names and should not have missing values.}
 
-\item{cols}{Vector of column indices or names in the order of \code{c(stat1, p1, stat2, p2)}.}
+\item{cols}{Vector of column indices or names for statistics and p-values in pairs. For example, for replication across three studies:
+\code{c(stat1, p1, stat2, p2, stat3, p3)}.}
+
+\item{sgn.equal}{Boolean; should the signs for the different statistics per analyte agree? For replication, this should be \code{TRUE},
+whereas for directional mediation when the exposure decreases the outcome, this should be \code{FALSE}. (This property was previously
+encoded by the argument \code{prod.sgn} for mediation or replication with two studies, where \code{prod.sgn = 1} if and only if \code{sgn.equal = TRUE}.)}
 
 \item{prod.sgn}{Either \code{1} or \code{-1}. The sign of the product of the statistics under the alternative hypothesis. For replication, this should be \code{1}.}
 
@@ -40,8 +46,8 @@ Data frame whose rows correspond to the rows of \code{tab} with the same row nam
 }
 }
 \description{
-Directional MaxP Test that uses screening to improve adjusted p-values for two studies with signed statistics and p-values supplied via \code{tab}.
-This can be used to find rows where there is replication in a common direction or where there is mediation.
+Directional MaxP Test that uses screening to improve adjusted p-values with signed statistics and p-values supplied via \code{tab}.
+This can be used to find rows where there is replication in a common direction across two or more studies or where there is mediation.
 }
 \details{
 Larger chi-square values are more significant. \code{tab} must have more than one row.

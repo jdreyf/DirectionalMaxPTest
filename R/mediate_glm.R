@@ -68,7 +68,7 @@ mediate_glm <- function(E, M, Y, covariates=NULL, fam="gaussian", reorder.rows=T
     tt[rr, c("MY.t", "MY.p")] <- summary(fm.my)$coefficients["m.v", c("t value", "Pr(>|t|)")]
   }
   
-  ret <- screendmt(tab=tt, prod.sgn = ey.sign, reorder.rows = FALSE, p.adj.rate = p.adj.rate, keep.input = TRUE, prefix = "EMY")
+  ret <- screendmt(tab=tt, sgn.equal = ey.sign == 1, reorder.rows = FALSE, p.adj.rate = p.adj.rate, keep.input = TRUE, prefix = "EMY")
 
   if (reorder.rows) ret <- ret[order(ret$EMY.FDR, ret$EMY.p),]
   return(ret)

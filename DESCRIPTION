@@ -10,7 +10,8 @@ Description: Directional MaxP test for replication, mediation, & qualitative int
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
+Depends:
+	R (>= 4.1.0)
 Imports:
     dplyr,
     stats
@@ -18,3 +19,4 @@ Suggests:
     covr,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
+Config/roxygen2/version: 8.0.0
