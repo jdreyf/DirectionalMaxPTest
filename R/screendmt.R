@@ -48,12 +48,14 @@ screendmt <- function(tab, cols=1:ncol(tab), sgn.equal=TRUE, prod.sgn=NULL, reor
     dplyr::select(!FDR)
   M <- nrow(tab)
   
+  # all studies must replicate, so screen on the second-largest p-value, i.e. the smaller one for two studies
   tab2 <- data.frame(tab[, p.cols, drop=FALSE], hm) |>
-    dplyr::mutate(filt.p = apply(as.matrix(tab[, p.cols, drop=FALSE]), MARGIN=1, FUN=function(pv) sort(pv)[2]),
+    dplyr::mutate(filt.p = apply(as.matrix(tab[, p.cols, drop=FALSE]), MARGIN=1, FUN=function(pv) sort(pv)[length(pv) - 1]),
                   sel.p = pmax(p, filt.p)) |>
     dplyr::arrange(sel.p) |>
-    dplyr::mutate(rnk = 1:M)
-  tab2$adj.num <- apply(as.matrix(tab2$sel.p), 1, FUN=function(xx) sum(tab2$filt.p <= xx))
+    dplyr::mutate(rnk = 1:M,
+                  adj.num = findInterval(sel.p, sort(filt.p)))
+  # adj.num is equivalent to apply(as.matrix(tab2$sel.p), 1, FUN=function(xx) sum(tab2$filt.p <= xx)), but faster
   
   if (p.adj.rate == "FDR"){
     tab2 <- tab2 |> dplyr::mutate(bh.point = adj.num*sel.p/rnk, FDR = cummin(bh.point[M:1])[M:1]) |>

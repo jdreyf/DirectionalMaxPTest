@@ -24,3 +24,31 @@ test_that("correct significances with > two statistics", {
   expect_equal(ncol(mock.res), 11)
 })
 
+test_that("screens on second-largest p-value", {
+  # reference implementation: count rows whose screening p-value is at most each row's selection p-value
+  ref_fdr <- function(tab) {
+    pv <- as.matrix(tab[, seq(2, ncol(tab), by = 2)])
+    filt <- apply(pv, 1, FUN = function(v) sort(v, decreasing = TRUE)[2])
+    sel <- pmax(dmt(tab, cols = 1:ncol(tab))$p, filt)
+    point <- vapply(sel, FUN = function(s) sum(filt <= s) * s / sum(sel <= s), FUN.VALUE = numeric(1))
+    vapply(sel, FUN = function(s) min(point[sel >= s]), FUN.VALUE = numeric(1))
+  }
+  sim_tab <- function(mu) {
+    z <- matrix(rnorm(length(mu), mean = mu), nrow = nrow(mu))
+    tab <- do.call(cbind, lapply(1:ncol(mu), FUN = function(j) cbind(z[, j], 2*pnorm(-abs(z[, j])))))
+    dimnames(tab) <- list(paste0("r", 1:nrow(tab)), paste0(c("stat", "p"), rep(1:ncol(mu), each = 2)))
+    tab
+  }
+  set.seed(0)
+  for (k in 2:4) {
+    tab <- sim_tab(matrix(rep(c(3, 0), times = c(50, 150)), nrow = 200, ncol = k))
+    expect_equal(screendmt(tab)$FDR, ref_fdr(tab))
+  }
+
+  # each study has signal but no row has signal in both, so FDR < 0.05 should be rare
+  mu <- matrix(0, nrow = 1000, ncol = 2)
+  mu[1:200, 1] <- 4
+  mu[201:400, 2] <- 4
+  any.sig <- replicate(40, any(screendmt(sim_tab(mu))$FDR < 0.05))
+  expect_lte(mean(any.sig), 0.2)
+})
