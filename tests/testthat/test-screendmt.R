@@ -52,3 +52,27 @@ test_that("screens on second-largest p-value", {
   any.sig <- replicate(40, any(screendmt(sim_tab(mu))$FDR < 0.05))
   expect_lte(mean(any.sig), 0.2)
 })
+
+test_that("results stay with their rows when row names are integers", {
+  # dplyr::arrange() renumbers integer row names, which data frames get from row.names = 1:n or from filtering
+  set.seed(0)
+  z <- matrix(rnorm(400, mean = 1), ncol = 2)
+  tab <- data.frame(a.stat = z[, 1], a.p = 2*pnorm(-abs(z[, 1])), b.stat = z[, 2], b.p = 2*pnorm(-abs(z[, 2])))
+  tabs <- list(automatic = tab, integer = data.frame(tab, row.names = 1:nrow(tab)), filtered = tab[tab$a.p < 0.5, ],
+               reordered = tab[order(tab$a.p), ])
+  for (tab.i in tabs) {
+    tab.chr <- tab.i
+    rownames(tab.chr) <- paste0("r", rownames(tab.i))
+    p.exp <- ifelse(tab.i$a.stat * tab.i$b.stat > 0, pmax(tab.i$a.p, tab.i$b.p)/2, 1)
+    for (adj in c("FDR", "FWER")) {
+      res <- screendmt(tab.i, p.adj.rate = adj)
+      expect_equal(res$p, p.exp)
+      expect_equal(rownames(res), rownames(tab.i))
+      expect_equal(res[[adj]], screendmt(tab.chr, p.adj.rate = adj)[[adj]])
+      # reordered results keep their row names
+      res.ro <- screendmt(tab.i, p.adj.rate = adj, reorder.rows = TRUE, keep.input = TRUE, prefix = "x")
+      expect_equal(res.ro$a.p, tab.i[rownames(res.ro), "a.p"])
+      expect_false(is.unsorted(res.ro[[paste0("x.", adj)]]))
+    }
+  }
+})

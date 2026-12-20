@@ -49,7 +49,9 @@ screendmt <- function(tab, cols=1:ncol(tab), sgn.equal=TRUE, prod.sgn=NULL, reor
   M <- nrow(tab)
   
   # all studies must replicate, so screen on the second-largest p-value, i.e. the smaller one for two studies
-  tab2 <- data.frame(tab[, p.cols, drop=FALSE], hm) |>
+  # sort & restore rows by position, since dplyr::arrange() renumbers integer row names
+  # row.ind is first, so that the select() calls that drop temporary columns keep it
+  tab2 <- data.frame(row.ind = 1:M, tab[, p.cols, drop=FALSE], hm) |>
     dplyr::mutate(filt.p = apply(as.matrix(tab[, p.cols, drop=FALSE]), MARGIN=1, FUN=function(pv) sort(pv)[length(pv) - 1]),
                   sel.p = pmax(p, filt.p)) |>
     dplyr::arrange(sel.p) |>
@@ -65,9 +67,12 @@ screendmt <- function(tab, cols=1:ncol(tab), sgn.equal=TRUE, prod.sgn=NULL, reor
       dplyr::select(!(filt.p:holm.point))
   }
   
-  tab2 <- tab2[rownames(tab),, drop=FALSE] |> dplyr::select(-(1:length(p.cols)))
+  tab2 <- tab2[order(tab2$row.ind),, drop=FALSE] |> dplyr::select(-(1:(length(p.cols) + 1)))
+  rownames(tab2) <- rownames(tab)
+  adj.p <- tab2[, p.adj.rate]
+  p.v <- tab2[, "p"]
   if (!is.null(prefix)) colnames(tab2) <- paste(prefix, colnames(tab2), sep=".")
   if (keep.input) tab2 <- data.frame(tab2, tab[, cols, drop=FALSE])
-  if (reorder.rows) tab2 <- tab2 |> dplyr::arrange(dplyr::across(dplyr::matches("F(D|WE)R")), p)
+  if (reorder.rows) tab2 <- tab2[order(adj.p, p.v),, drop=FALSE]
   tab2
 }
