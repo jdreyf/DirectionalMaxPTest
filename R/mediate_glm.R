@@ -10,11 +10,13 @@
 #' Must have more than one feature and have row names and column names.
 #' @param Y A numeric vector of \code{length(E)} of outcomes.
 #' @param covariates Numeric vector with one element per sample or matrix-like object with rows corresponding
-#' to samples and columns to covariates to be adjusted for.
+#' to samples and columns to covariates to be adjusted for. Factors must be supplied as columns of a data frame. Columns cannot be
+#' named "E", "Y", or "m.v".
 #' @param fam Character string of family to use in generalized linear model of \code{Y}. The default
 #' \code{"gaussian"} reduces to the usual linear regression model. See stats::family.
 #' @param verbose Logical; should messages be given for lack of association between \code{E} & \code{Y} and filtering?
-#' @param check.names Logical; should \code{names(E)==colnames(M) & colnames(M)==names(Y)} be checked?
+#' @param check.names Logical; should \code{names(E)==colnames(M) & colnames(M)==names(Y)} be checked? If so, sample names of
+#' \code{covariates} are also checked, and there is a warning if \code{E} or \code{Y} has no names.
 #' @inheritParams dmt
 #' @inheritParams screendmt
 #' @return Data frame with columns
@@ -39,7 +41,24 @@ mediate_glm <- function(E, M, Y, covariates=NULL, fam="gaussian", reorder.rows=T
   stopifnot(is.numeric(E), is.numeric(Y), !is.na(E), is.null(dim(E)), is.null(dim(Y)), stats::var(E) > 0,
             nrow(M) > 1, length(E)==ncol(M), length(Y)==ncol(M), !is.null(rownames(M)), !is.null(colnames(M)),
             length(unique(Y)) >= 3 || fam == "binomial")
-  if (check.names) stopifnot(names(E)==colnames(M), colnames(M)==names(Y))
+  if (check.names){
+    stopifnot(names(E)==colnames(M), colnames(M)==names(Y))
+    if (is.null(names(E)) || is.null(names(Y))){
+      warning("E or Y has no names, so its sample order could not be checked.", call. = FALSE)
+    }
+  }
+
+  if (!is.null(covariates)){
+    # cbind() would recycle a short vector and turn a factor into its integer codes
+    stopifnot(NROW(covariates) == length(E), !is.null(dim(covariates)) || is.numeric(covariates) || is.logical(covariates))
+    # these names would mask variables in the model formulas
+    if (any(colnames(covariates) %in% c("E", "Y", "m.v"))) stop("Covariates cannot be named 'E', 'Y', or 'm.v'.", call. = FALSE)
+    cvrt.nms <- if (is.null(dim(covariates))) names(covariates) else rownames(covariates)
+    # names of 1:n are automatic, so don't identify samples
+    if (check.names && !is.null(cvrt.nms) && !all(cvrt.nms == seq_along(E)) && !all(cvrt.nms == colnames(M))){
+      stop("Sample names of covariates do not match colnames(M).", call. = FALSE)
+    }
+  }
   
   # ok if covariates is NULL
   my.covar <- cbind(E=E, covariates=covariates)
@@ -47,11 +66,12 @@ mediate_glm <- function(E, M, Y, covariates=NULL, fam="gaussian", reorder.rows=T
   # test EY; return ey.sign & weak assoc warning
   if (fam == "gaussian"){
     fm.ey <- stats::lm(Y ~ ., data=data.frame(Y, my.covar))
-    tt.ey <- c(EY.t=summary(fm.ey)$coefficients["E", "t value"], EY.p=summary(fm.ey)$coefficients["E", "Pr(>|t|)"])
   } else {
     fm.ey <- stats::glm(Y ~ ., data=data.frame(Y, my.covar), family=fam)
-    tt.ey <- c(EY.t=summary(fm.ey)$coefficients["E", "z value"], EY.p=summary(fm.ey)$coefficients["E", "Pr(>|z|)"])
   }
+  # columns 3 & 4 are the statistic and its p-value, whose names depend on the family (t or z)
+  coef.ey <- summary(fm.ey)$coefficients
+  tt.ey <- c(EY.t=coef.ey["E", 3], EY.p=coef.ey["E", 4])
   
   if (tt.ey["EY.p"] > 0.05 && verbose){
     message("E and Y are not associated at p<0.05 (p=", signif(tt.ey["EY.p"], digits = 2),
@@ -65,11 +85,18 @@ mediate_glm <- function(E, M, Y, covariates=NULL, fam="gaussian", reorder.rows=T
     fm.em <- stats::lm(m.v ~ ., data = data.frame(my.covar))
     tt[rr, c("EM.t", "EM.p")] <- summary(fm.em)$coefficients["E", c("t value", "Pr(>|t|)")]
     fm.my <- stats::lm(Y ~ m.v + ., data = data.frame(my.covar))
-    tt[rr, c("MY.t", "MY.p")] <- summary(fm.my)$coefficients["m.v", c("t value", "Pr(>|t|)")]
+    coef.my <- summary(fm.my)$coefficients
+    # lm drops m.v if it's constant or collinear with E & covariates
+    if ("m.v" %in% rownames(coef.my)) tt[rr, c("MY.t", "MY.p")] <- coef.my["m.v", c("t value", "Pr(>|t|)")]
+  }
+  not.est <- rownames(M)[is.na(tt[, "MY.p"])]
+  if (length(not.est) > 0){
+    stop("M-->Y can't be estimated for ", length(not.est), " feature(s), e.g. because they are constant: ",
+         paste(not.est[1:min(5, length(not.est))], collapse = ", "), call. = FALSE)
   }
   
   ret <- screendmt(tab=tt, sgn.equal = ey.sign == 1, reorder.rows = FALSE, p.adj.rate = p.adj.rate, keep.input = TRUE, prefix = "EMY")
 
-  if (reorder.rows) ret <- ret[order(ret$EMY.FDR, ret$EMY.p),]
+  if (reorder.rows) ret <- ret[order(ret[[paste0("EMY.", p.adj.rate)]], ret$EMY.p),]
   return(ret)
 }

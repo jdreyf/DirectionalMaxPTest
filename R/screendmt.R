@@ -39,9 +39,7 @@ screendmt <- function(tab, cols=1:ncol(tab), sgn.equal=TRUE, prod.sgn=NULL, reor
   # don't reorder rows if don't have row names to identify the rows
   stopifnot(0 <= tab[, p.cols], tab[, p.cols] <= 1, !is.na(tab[, cols]), is.logical(reorder.rows), is.logical(keep.input), !is.na(prefix), 
             !is.null(rownames(tab)), nrow(tab) > 1)
-  if (keep.input) stopifnot(!is.null(colnames(tab)), !(colnames(tab)[cols] %in% c("chisq", "p")))
-  if (keep.input & p.adj.rate=="FDR") stopifnot(!colnames(tab)[cols] %in% "FDR")
-  if (keep.input & p.adj.rate=="FWER") stopifnot(!colnames(tab)[cols] %in% "FWER")
+  if (keep.input) stopifnot(!is.null(colnames(tab)), !(colnames(tab[, cols, drop=FALSE]) %in% c("chisq", "p", p.adj.rate)))
   
   # don't keep input here, since input could contain column names that clash with temporary columns
   hm <- dmt(tab=tab, cols=cols, sgn.equal = sgn.equal, reorder.rows=FALSE, fdr.method="BH", prefix=NULL) |>
@@ -51,9 +49,10 @@ screendmt <- function(tab, cols=1:ncol(tab), sgn.equal=TRUE, prod.sgn=NULL, reor
   # all studies must replicate, so screen on the second-largest p-value, i.e. the smaller one for two studies
   # sort & restore rows by position, since dplyr::arrange() renumbers integer row names
   # row.ind is first, so that the select() calls that drop temporary columns keep it
-  tab2 <- data.frame(row.ind = 1:M, tab[, p.cols, drop=FALSE], hm) |>
-    dplyr::mutate(filt.p = apply(as.matrix(tab[, p.cols, drop=FALSE]), MARGIN=1, FUN=function(pv) sort(pv)[length(pv) - 1]),
-                  sel.p = pmax(p, filt.p)) |>
+  # leave out input columns, since their names could clash with the temporary columns or variables
+  filt.v <- unname(apply(as.matrix(tab[, p.cols, drop=FALSE]), MARGIN=1, FUN=function(pv) sort(pv)[length(pv) - 1]))
+  tab2 <- data.frame(row.ind = 1:M, hm, filt.p = filt.v) |>
+    dplyr::mutate(sel.p = pmax(p, filt.p)) |>
     dplyr::arrange(sel.p) |>
     dplyr::mutate(rnk = 1:M,
                   adj.num = findInterval(sel.p, sort(filt.p)))
@@ -67,7 +66,7 @@ screendmt <- function(tab, cols=1:ncol(tab), sgn.equal=TRUE, prod.sgn=NULL, reor
       dplyr::select(!(filt.p:holm.point))
   }
   
-  tab2 <- tab2[order(tab2$row.ind),, drop=FALSE] |> dplyr::select(-(1:(length(p.cols) + 1)))
+  tab2 <- tab2[order(tab2$row.ind),, drop=FALSE] |> dplyr::select(!row.ind)
   rownames(tab2) <- rownames(tab)
   adj.p <- tab2[, p.adj.rate]
   p.v <- tab2[, "p"]

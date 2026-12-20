@@ -51,8 +51,8 @@ dmt <- function(tab, cols=1:4, sgn.equal=TRUE, prod.sgn=NULL, reorder.rows=FALSE
   p.cols <- cols[seq(2, length(cols), by = 2)]
   
   # Ensure proper format and no missing values
-  stopifnot(0 <= tab[, p.cols], tab[, p.cols] <= 1, !is.na(tab), is.logical(reorder.rows), is.logical(keep.input), !is.null(rownames(tab)))
-  if (keep.input) stopifnot(!is.null(colnames(tab)), !(colnames(tab)[cols] %in% c("chisq", "p", "FDR")))
+  stopifnot(0 <= tab[, p.cols], tab[, p.cols] <= 1, !is.na(tab[, cols]), is.logical(reorder.rows), is.logical(keep.input), !is.null(rownames(tab)))
+  if (keep.input) stopifnot(!is.null(colnames(tab)), !(colnames(tab[, cols, drop=FALSE]) %in% c("chisq", "p", "FDR")))
   
   # Warning if all stats have the same sign
   if (nrow(tab) > 10 && (all(tab[, stat.cols] >= 0) || all(tab[, stat.cols] <= 0))) {
@@ -68,16 +68,18 @@ dmt <- function(tab, cols=1:4, sgn.equal=TRUE, prod.sgn=NULL, reorder.rows=FALSE
   
   # Compute the sign consistency across statistics
   sgn.eq.v <- apply(tab[, stat.cols, drop=FALSE], MARGIN=1, FUN=function(vv) all(sign(vv) == sign(vv[1])))
-  # Assign p=1 to analytes with non-matching signs
-  sgn.bool <- sgn.eq.v == sgn.equal
+  # Assign p=1 to analytes with non-matching signs or with a statistic of zero, which has no direction
+  nonzero.v <- apply(tab[, stat.cols, drop=FALSE], MARGIN=1, FUN=function(vv) all(vv != 0))
+  sgn.bool <- nonzero.v & sgn.eq.v == sgn.equal
   if (any(!sgn.bool)) res[which(!sgn.bool), "p"] <- 1
   if (any(sgn.bool)) res[which(sgn.bool), "p"] <- p.tab.o[which(sgn.bool), "maxp"] / 2
   
   res[, "chisq"] <- stats::qchisq(p=res[, "p"], df=1, lower.tail = FALSE)
   res[, "FDR"] <- stats::p.adjust(res[, "p"], method = fdr.method)
   
+  p.v <- res[, "p"] # get p-values before columns are renamed
   if (!is.null(prefix)) colnames(res) <- paste(prefix, colnames(res), sep=".") # don't want prefix added to keep.input columns
   if (keep.input) res <- data.frame(res, tab[, cols, drop=FALSE])
-  if (reorder.rows) res <- res[order(res[, "p", drop=FALSE]),]
+  if (reorder.rows) res <- res[order(p.v),, drop=FALSE]
   data.frame(res)
 }

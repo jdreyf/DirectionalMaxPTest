@@ -25,7 +25,8 @@ Must have more than one feature and have row names and column names.}
 \item{Y}{A numeric vector of \code{length(E)} of outcomes.}
 
 \item{covariates}{Numeric vector with one element per sample or matrix-like object with rows corresponding
-to samples and columns to covariates to be adjusted for.}
+to samples and columns to covariates to be adjusted for. Factors must be supplied as columns of a data frame. Columns cannot be
+named "E", "Y", or "m.v".}
 
 \item{fam}{Character string of family to use in generalized linear model of \code{Y}. The default
 \code{"gaussian"} reduces to the usual linear regression model. See stats::family.}
@@ -36,7 +37,8 @@ to samples and columns to covariates to be adjusted for.}
 
 \item{verbose}{Logical; should messages be given for lack of association between \code{E} & \code{Y} and filtering?}
 
-\item{check.names}{Logical; should \code{names(E)==colnames(M) & colnames(M)==names(Y)} be checked?}
+\item{check.names}{Logical; should \code{names(E)==colnames(M) & colnames(M)==names(Y)} be checked? If so, sample names of
+\code{covariates} are also checked, and there is a warning if \code{E} or \code{Y} has no names.}
 }
 \value{
 Data frame with columns

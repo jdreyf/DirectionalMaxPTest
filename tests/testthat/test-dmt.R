@@ -55,3 +55,34 @@ test_that("correct significances with > two statistics", {
   expect_gte(mean(mock.res$test.p == 1), 0.4)
   expect_lte(mean(mock.res$test.p < 0.05), 0.1)
 })
+test_that("statistics of zero have no direction", {
+  tab <- data.frame(stat1 = c(0, 0, 1, 1), p1 = 0.01, stat2 = c(0, 2, 2, -2), p2 = 0.02, row.names = paste0("g", 1:4))
+  expect_equal(dmt(tab, sgn.equal = TRUE)$p, c(1, 1, 0.01, 1))
+  expect_equal(dmt(tab, sgn.equal = FALSE)$p, c(1, 1, 1, 0.01))
+})
+
+test_that("reorder.rows works with prefix, keep.input, and one row", {
+  p.exp <- dmt(tab.tmp)$p
+  for (keep in c(FALSE, TRUE)) {
+    for (pre in list(NULL, "x")) {
+      res <- dmt(tab.tmp, reorder.rows = TRUE, keep.input = keep, prefix = pre)
+      p.nm <- paste(c(pre, "p"), collapse = ".")
+      expect_equal(res[[p.nm]], sort(p.exp))
+      expect_equal(res[rownames(tab.tmp), p.nm], p.exp)
+    }
+  }
+  res1 <- dmt(tab.tmp[1, ], reorder.rows = TRUE)
+  expect_equal(res1, dmt(tab.tmp[1, ]))
+})
+
+test_that("only cols need to be complete", {
+  tab.ann <- data.frame(tab.tmp, ann = NA)
+  expect_equal(dmt(tab.ann), dmt(tab.tmp))
+  expect_equal(screendmt(tab.ann, cols = 1:4), screendmt(tab.tmp))
+})
+
+test_that("keep.input checks clashing names when cols are names", {
+  tab2.tmp <- tab.tmp |> dplyr::rename(p = p1)
+  expect_error(dmt(tab2.tmp, cols = colnames(tab2.tmp), keep.input = TRUE), "chisq")
+  expect_error(screendmt(tab2.tmp, cols = colnames(tab2.tmp), keep.input = TRUE), "chisq")
+})

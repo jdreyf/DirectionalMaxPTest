@@ -76,3 +76,16 @@ test_that("results stay with their rows when row names are integers", {
     }
   }
 })
+
+test_that("names of input columns don't affect results", {
+  for (adj in c("FDR", "FWER")) {
+    res <- screendmt(tab.tmp, p.adj.rate = adj)
+    for (nm in c("p", "chisq", "FDR", "FWER", "M", "tab", "p.cols", "row.ind", "filt.p", "sel.p", "rnk", "bh.point", "holm.point")) {
+      for (col in c(2, 4)) {
+        tab2 <- tab.tmp
+        colnames(tab2)[col] <- nm
+        expect_equal(screendmt(tab2, p.adj.rate = adj), res)
+      }
+    }
+  }
+})
