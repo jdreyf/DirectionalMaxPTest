@@ -114,7 +114,22 @@ test_that("mediate_glm names features that can't be estimated", {
 
 test_that("mediate_glm allows families whose dispersion is estimated", {
   Y2 <- round(exp(Y))
-  expect_no_error(res <- mediate_glm(E = E, M = M, Y = Y2, fam = "quasipoisson", verbose = FALSE))
-  # sign of E-->Y is the same as with poisson
-  expect_equal(res$EMY.p, mediate_glm(E = E, M = M, Y = Y2, fam = "poisson", verbose = FALSE)$EMY.p)
+  expect_no_error(res <- mediate_glm(E = E, M = M, Y = Y2, fam = "quasipoisson", verbose = FALSE, reorder.rows = FALSE))
+  fm <- stats::glm(Y2 ~ M[2, ] + E, family = "quasipoisson")
+  expect_equal(res["G2", "MY.p"], summary(fm)$coefficients[2, "Pr(>|t|)"])
+})
+
+test_that("mediate_glm models M-->Y with the requested family", {
+  set.seed(1)
+  Yb <- stats::rbinom(length(E), size = 1, prob = stats::plogis(M[1, ] + 0.5*E))
+  names(Yb) <- names(E)
+  res <- mediate_glm(E = E, M = M, Y = Yb, fam = "binomial", reorder.rows = FALSE, verbose = FALSE)
+  for (ff in rownames(M)) {
+    coef.b <- summary(stats::glm(Yb ~ M[ff, ] + E, family = "binomial"))$coefficients
+    expect_equal(res[ff, "MY.t"], coef.b[2, "z value"])
+    expect_equal(res[ff, "MY.p"], coef.b[2, "Pr(>|z|)"])
+  }
+  # gaussian is still lm
+  res.g <- mediate_glm(E = E, M = M, Y = Y, reorder.rows = FALSE)
+  expect_equal(res.g["G1", "MY.p"], summary(stats::lm(Y ~ M[1, ] + E))$coefficients[2, "Pr(>|t|)"])
 })

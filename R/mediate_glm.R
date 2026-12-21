@@ -1,7 +1,7 @@
 #' Mediation analysis using ScreenDMT with glm
 #'
 #' Mediation analysis for many analytes with ScreenDMT. It tests if rows of \code{M} mediate the effect of exposure \code{E} on outcome
-#' \code{Y}. The associations are tested using base R's `glm` or `lm`. 
+#' \code{Y}. E-->M is tested with `lm`. E-->Y and M-->Y are tested with `lm` if `fam = "gaussian"` and otherwise with `glm` and family `fam`.
 #' Before applying, you should know a priori the direction that \code{E} changes \code{Y} and verify
 #' that \code{E} changes \code{Y} significantly and in the same direction here.
 #'
@@ -84,10 +84,15 @@ mediate_glm <- function(E, M, Y, covariates=NULL, fam="gaussian", reorder.rows=T
     m.v <- M[rr,]
     fm.em <- stats::lm(m.v ~ ., data = data.frame(my.covar))
     tt[rr, c("EM.t", "EM.p")] <- summary(fm.em)$coefficients["E", c("t value", "Pr(>|t|)")]
-    fm.my <- stats::lm(Y ~ m.v + ., data = data.frame(my.covar))
+    # model Y with the same family as for E-->Y
+    if (fam == "gaussian"){
+      fm.my <- stats::lm(Y ~ m.v + ., data = data.frame(my.covar))
+    } else {
+      fm.my <- stats::glm(Y ~ m.v + ., data = data.frame(my.covar), family = fam)
+    }
     coef.my <- summary(fm.my)$coefficients
-    # lm drops m.v if it's constant or collinear with E & covariates
-    if ("m.v" %in% rownames(coef.my)) tt[rr, c("MY.t", "MY.p")] <- coef.my["m.v", c("t value", "Pr(>|t|)")]
+    # m.v is dropped if it's constant or collinear with E & covariates; columns 3 & 4 are the statistic (t or z) and its p-value
+    if ("m.v" %in% rownames(coef.my)) tt[rr, c("MY.t", "MY.p")] <- coef.my["m.v", 3:4]
   }
   not.est <- rownames(M)[is.na(tt[, "MY.p"])]
   if (length(not.est) > 0){

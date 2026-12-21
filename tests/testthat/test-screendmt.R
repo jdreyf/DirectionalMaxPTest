@@ -42,7 +42,7 @@ test_that("screens on second-largest p-value", {
   set.seed(0)
   for (k in 2:4) {
     tab <- sim_tab(matrix(rep(c(3, 0), times = c(50, 150)), nrow = 200, ncol = k))
-    expect_equal(screendmt(tab)$FDR, ref_fdr(tab))
+    expect_equal(screendmt(tab, cols = 1:ncol(tab))$FDR, ref_fdr(tab))
   }
 
   # each study has signal but no row has signal in both, so FDR < 0.05 should be rare

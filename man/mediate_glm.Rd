@@ -54,7 +54,7 @@ Data frame with columns
 }
 \description{
 Mediation analysis for many analytes with ScreenDMT. It tests if rows of \code{M} mediate the effect of exposure \code{E} on outcome
-\code{Y}. The associations are tested using base R's \code{glm} or \code{lm}.
+\code{Y}. E-->M is tested with \code{lm}. E-->Y and M-->Y are tested with \code{lm} if \code{fam = "gaussian"} and otherwise with \code{glm} and family \code{fam}.
 Before applying, you should know a priori the direction that \code{E} changes \code{Y} and verify
 that \code{E} changes \code{Y} significantly and in the same direction here.
 }

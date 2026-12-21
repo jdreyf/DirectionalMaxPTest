@@ -6,9 +6,10 @@
 #' @param tab Matrix-like object with statistical and p-value columns. Only the signs of the statistics columns are used.
 #' `tab` should have non-duplicated row names and should not have missing values.
 #' @param cols Vector of column indices or names for statistics and p-values in pairs. For example, for replication across three studies:
-#' `c(stat1, p1, stat2, p2, stat3, p3)`. 
+#' `c(stat1, p1, stat2, p2, stat3, p3)`. If `NULL`, `tab` must have exactly four columns, which are used as `c(stat1, p1, stat2, p2)`.
 #' @param sgn.equal Boolean; should the signs for the different statistics per analyte agree? For replication, this should be `TRUE`,
-#' whereas for directional mediation when the exposure decreases the outcome, this should be `FALSE`. (This property was previously
+#' whereas for directional mediation when the exposure decreases the outcome, this should be `FALSE`. `FALSE` is allowed only for
+#' two studies, since with more studies, signs that aren't all equal don't show the direction of every study. (This property was previously
 #' encoded by the argument `prod.sgn` for mediation or replication with two studies, where `prod.sgn = 1` if and only if `sgn.equal = TRUE`.)
 #' @param prod.sgn Either `1` or `-1`. The sign of the product of the statistics under the alternative hypothesis. For replication, this should be `1`.
 #' @param prefix Character string to add to beginning of column names. \code{NULL} does not add a prefix.
@@ -26,9 +27,10 @@
 #' @details Larger chi-square values are more significant.
 #' @export
 
-dmt <- function(tab, cols=1:4, sgn.equal=TRUE, prod.sgn=NULL, reorder.rows=FALSE, fdr.method=c("BH", "BY"), prefix=NULL, keep.input=FALSE){
+dmt <- function(tab, cols=NULL, sgn.equal=TRUE, prod.sgn=NULL, reorder.rows=FALSE, fdr.method=c("BH", "BY"), prefix=NULL, keep.input=FALSE){
   fdr.method <- match.arg(fdr.method, c("BH", "BY"))
-  
+  cols <- default_cols(tab, cols)
+
   # Ensure the columns are in pairs and there are at least two studies
   stopifnot(length(cols) %% 2 == 0, length(cols) >= 4, is.logical(sgn.equal))
   check_tab(tab, num.cols = cols)
@@ -45,7 +47,9 @@ dmt <- function(tab, cols=1:4, sgn.equal=TRUE, prod.sgn=NULL, reorder.rows=FALSE
     }
   }
   stopifnot(is.logical(sgn.equal))
-  
+  # with > 2 studies, unequal signs can come from two studies of opposite sign, so the remaining study's sign would be ignored
+  if (!sgn.equal && length(cols) > 4) stop("'sgn.equal = FALSE' is only valid for two studies.", call. = FALSE)
+
   # Split columns into stats and p-values
   stat.cols <- cols[seq(1, length(cols), by = 2)]
   p.cols <- cols[seq(2, length(cols), by = 2)]

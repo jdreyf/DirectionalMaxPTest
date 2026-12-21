@@ -17,8 +17,9 @@
 #' @md
 #' @export
 
-screendmt <- function(tab, cols=1:ncol(tab), sgn.equal=TRUE, prod.sgn=NULL, reorder.rows=FALSE, p.adj.rate=c("FDR", "FWER"), prefix=NULL, keep.input=FALSE){
+screendmt <- function(tab, cols=NULL, sgn.equal=TRUE, prod.sgn=NULL, reorder.rows=FALSE, p.adj.rate=c("FDR", "FWER"), prefix=NULL, keep.input=FALSE){
   p.adj.rate <- match.arg(p.adj.rate, c("FDR", "FWER"))
+  cols <- default_cols(tab, cols)
   stopifnot(length(cols) %% 2 == 0, length(cols) >= 4)
   check_tab(tab, num.cols = cols)
   

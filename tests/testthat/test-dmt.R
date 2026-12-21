@@ -77,7 +77,7 @@ test_that("reorder.rows works with prefix, keep.input, and one row", {
 
 test_that("only cols need to be complete", {
   tab.ann <- data.frame(tab.tmp, ann = NA)
-  expect_equal(dmt(tab.ann), dmt(tab.tmp))
+  expect_equal(dmt(tab.ann, cols = 1:4), dmt(tab.tmp))
   expect_equal(screendmt(tab.ann, cols = 1:4), screendmt(tab.tmp))
 })
 
@@ -85,4 +85,21 @@ test_that("keep.input checks clashing names when cols are names", {
   tab2.tmp <- tab.tmp |> dplyr::rename(p = p1)
   expect_error(dmt(tab2.tmp, cols = colnames(tab2.tmp), keep.input = TRUE), "chisq")
   expect_error(screendmt(tab2.tmp, cols = colnames(tab2.tmp), keep.input = TRUE), "chisq")
+})
+
+test_that("cols must be given unless tab has four columns", {
+  tab5 <- data.frame(tab.tmp, AveExpr = 5)
+  expect_error(dmt(tab5), "specify 'cols'")
+  expect_error(screendmt(tab5), "specify 'cols'")
+  expect_equal(dmt(tab5, cols = 1:4), dmt(tab.tmp))
+  expect_equal(screendmt(tab5, cols = 1:4), screendmt(tab.tmp))
+  # tables of three studies too
+  expect_error(screendmt(mock_data[, 1:6]), "specify 'cols'")
+  expect_equal(dmt(tab.tmp), dmt(tab.tmp, cols = 1:4))
+})
+
+test_that("sgn.equal = FALSE is rejected for more than two studies", {
+  expect_error(dmt(mock_data, cols = 1:6, sgn.equal = FALSE), "two studies")
+  expect_error(screendmt(mock_data, cols = 1:6, sgn.equal = FALSE), "two studies")
+  expect_no_error(dmt(tab.tmp, sgn.equal = FALSE))
 })

@@ -6,7 +6,7 @@
 \usage{
 dmt(
   tab,
-  cols = 1:4,
+  cols = NULL,
   sgn.equal = TRUE,
   prod.sgn = NULL,
   reorder.rows = FALSE,
@@ -20,10 +20,11 @@ dmt(
 \code{tab} should have non-duplicated row names and should not have missing values.}
 
 \item{cols}{Vector of column indices or names for statistics and p-values in pairs. For example, for replication across three studies:
-\code{c(stat1, p1, stat2, p2, stat3, p3)}.}
+\code{c(stat1, p1, stat2, p2, stat3, p3)}. If \code{NULL}, \code{tab} must have exactly four columns, which are used as \code{c(stat1, p1, stat2, p2)}.}
 
 \item{sgn.equal}{Boolean; should the signs for the different statistics per analyte agree? For replication, this should be \code{TRUE},
-whereas for directional mediation when the exposure decreases the outcome, this should be \code{FALSE}. (This property was previously
+whereas for directional mediation when the exposure decreases the outcome, this should be \code{FALSE}. \code{FALSE} is allowed only for
+two studies, since with more studies, signs that aren't all equal don't show the direction of every study. (This property was previously
 encoded by the argument \code{prod.sgn} for mediation or replication with two studies, where \code{prod.sgn = 1} if and only if \code{sgn.equal = TRUE}.)}
 
 \item{prod.sgn}{Either \code{1} or \code{-1}. The sign of the product of the statistics under the alternative hypothesis. For replication, this should be \code{1}.}
